@@ -9,7 +9,7 @@ RUN if [ "$APP" = "mock-service" ]; then go build -trimpath -ldflags="-s -w" -o 
 FROM alpine:3.20
 RUN apk add --no-cache ca-certificates && adduser -D -H -u 10001 app
 COPY --from=build /out/app /app
-COPY LICENSE NOTICE /licenses/
+COPY LICENSE LICENSE_SCOPE.md NOTICE /licenses/
 COPY licenses/ /licenses/third-party/
 USER 10001
 EXPOSE 9001 18081

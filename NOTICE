@@ -1,2 +1,3 @@
 ThingsPanel P036 OVMS connector
-Inherited P001 Apache-2.0 lifecycle, reused authorized P051 HTTP guard/SDK integration. See licenses/p001-derived-APACHE-2.0.txt and SDK scope; new P036 material not granted a separate OSS license. Protocol facts only from documented Open Vehicles URL.
+Copyright 2026 ThingsPanel contributors
+Inherited P001 Apache-2.0 lifecycle, reused authorized P051 HTTP guard/SDK integration. See licenses/p001-derived-APACHE-2.0.txt and SDK scope; P036 free first-party additions licensed Apache-2.0. Protocol facts only from documented Open Vehicles URL.
