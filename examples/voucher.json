@@ -1,0 +1,1 @@
+{"base_url":"https://ovms.example.invalid:6869","username":"OWNER_ACCOUNT","password":"EXISTING_AUTHORIZED_TOKEN","vehicle_id":"YOUR_VEHICLE","owner_managed":true,"interval_seconds":900,"max_age_seconds":3600,"timeout_seconds":15}

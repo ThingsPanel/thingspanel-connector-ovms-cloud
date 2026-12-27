@@ -1,0 +1,9 @@
+.DS_Store
+*.test
+coverage.out
+/ovms-cloud
+/mock-service
+.env
+
+__pycache__/
+*.pyc
