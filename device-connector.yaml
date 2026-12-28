@@ -4,9 +4,9 @@ metadata:
   name: ovms-cloud
   displayName: "OVMS Server V2 自托管服务器缓存采集（只读）"
   connectorKey: ovms-cloud
-  version: "1.0.0"
+  version: "1.0.1"
 spec:
-  image: registry.example.com/thingspanel/ovms-cloud:1.0.0
+  image: registry.example.com/thingspanel/ovms-cloud:1.0.1
   httpPort: 9001
   healthCheckPath: /health
   mqttTopicPrefix: "plugin/ovms-cloud/"
@@ -18,7 +18,7 @@ spec:
     LOG_LEVEL: "info"
     SERVICE_SYNC_INTERVAL: "60s"
     # Operator must replace with actual approved device/API target CIDRs.
-    OVMS_ALLOWED_CIDRS: "192.0.2.10/32"
+    OVMS_ALLOWED_CIDRS: ""
   resources:
     cpuRequest: "100m"
     memoryRequest: "64Mi"

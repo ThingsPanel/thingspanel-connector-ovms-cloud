@@ -7,3 +7,6 @@ device-connector.yaml 和 example catalog 镜像占位，正式平台需真实�
 字段 battery_soc_pct (0..100%)、estimated_range_km（可选，只按已知 M/K 单位转换）、source_age_seconds、source_time、observed_at。拒绝 stale/缺失/未授权/坏响应，不伪造0。在线状态表示缓存记录读取成功并非车辆实时在线；不读取 location。普通服务器认证 cookie 三分钟闲置过期，采集时重新登录、不保留他人 session。
 ## 验收
 go test -race ./...、go vet ./...、go mod verify；隔离 CI 用独立合成 TLS 证书链（仅实验镜像添加 CA，正式不添加）真实 ThingsPanel v1.4.10 安装/绑定/当前历史/在线/解绑。物理设备或真实自托管实例须后续现场核验。无公开镜像、正式上架或真机验收。来源与查重见 docs/sources.md，SDK 与第三方许可保留，免费第一方 P036 源码采用 Apache-2.0（详见 LICENSE_SCOPE.md）；第三方各自许可不变。
+
+## 1.0.1 stock installer compatibility test-only candidate
+Exact licensed baseline 0a2a7b325e884fc6ad387cc1a169863e51f64e05; no production Go source changes. Required operator-approved OVMS_ALLOWED_CIDRS without defaults; /0 rejected; image UID:GID 65534:65534. Only unique test-only candidate tag. No approved main/tag, marketplace submission or production signing changed. Exact public OCI activation/health separate from fixture-CA derivative synthetic data path; strict TLS unchanged, /app identical, derivative never pushed, no live API.

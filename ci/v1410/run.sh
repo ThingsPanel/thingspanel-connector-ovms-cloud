@@ -35,6 +35,7 @@ PYDIAG
   fi
   # Runner is ephemeral; stopping only this uniquely named disposable stack.
   docker rm -f "$TP819_PROJECT-simulator" > /dev/null 2>&1 || true
+  python3 "$CI/cleanup_verified_plugin.py" > /dev/null 2>&1 || true
   docker rm -f "tp-agent-$TP819_PROJECT" > /dev/null 2>&1 || true
   if [[ -f "$TP819_LAB_DIR/docker-compose.yml" && -f "$TP819_LAB_DIR/.env" ]]; then
     (cd "$TP819_LAB_DIR" && docker compose down --volumes --remove-orphans) > /dev/null 2>&1 || true
@@ -123,7 +124,11 @@ STAGE=official-agent-checksum
 printf '%s  %s\n' 'baf9c6f92c012e97fe4797d029ffd16b3484ccbbcb097ff580699ccd08473656' "$BASE/private/tp-agent-linux-amd64" | sha256sum -c --status
 chmod 700 "$BASE/private/tp-agent-linux-amd64"
 note 'PASS official unmodified linux/amd64 Agent SHA256 baf9c6f92c012e97fe4797d029ffd16b3484ccbbcb097ff580699ccd08473656 (release plugin-connectors-v1.0.2; architecture-specific binary, no embedded VCS revision)'
-# Build only a local image. No login, push, registry publication, or marketplace calls.
+# Use exact public candidate already loaded from verified stock archive; no publishing here.
+[[ "$TP819_STOCK_CONFIG" =~ ^sha256:[0-9a-f]{64}$ ]]
+[[ "$TP819_STOCK_REF" =~ ^ghcr.io/thingspanel/thingspanel-connector-ovms-cloud@sha256:[0-9a-f]{64}$ ]]
+[[ $(docker image inspect "$TP819_STOCK_CONFIG" --format "{{.Id}}") == "$TP819_STOCK_CONFIG" ]]
+note "PASS public exact candidate reference $TP819_STOCK_REF config $TP819_STOCK_CONFIG"
 # Ephemeral private fixture CA; production build stays unmodified. Only a
 # lab-only image adds the public CA to the normal trust store.
 STAGE=prepare-synthetic-tls
@@ -138,24 +143,30 @@ step fixture-cert openssl x509 -req -in "$BASE/private/cert/server.csr" -CA "$BA
 chmod 444 "$BASE/private/fixture/"{server.key,server.crt}
 printf '{"anchor":%s,"phase":"baseline"}\n' "$(( $(date +%s)-60 ))" > "$BASE/private/fixture/state.json"
 chmod 444 "$BASE/private/fixture/state.json"
-step build-production-image docker build --platform linux/amd64 -t "$TP819_PROJECT-p036:base" "$REPO"
+step tag-verified-public-image docker tag "$TP819_STOCK_CONFIG" "$TP819_PROJECT-p036:base"
+if [[ "$TP819_STOCK_HEALTH_ONLY" == 1 ]]; then
+  step tag-exact-public-for-health docker tag "$TP819_STOCK_CONFIG" "$TP819_PROJECT-p036:local"
+else
 cat > "$BASE/private/lab-image/Dockerfile" <<DOCKERFILE
 FROM $TP819_PROJECT-p036:base
 USER 0
 COPY ca.crt /tmp/lab-ca.crt
 RUN cat /tmp/lab-ca.crt >> /etc/ssl/certs/ca-certificates.crt && rm /tmp/lab-ca.crt
-USER 10001
+USER 65534:65534
 DOCKERFILE
-step build-local-image docker build --platform linux/amd64 -t "$TP819_PROJECT-p036:local" "$BASE/private/lab-image"
+step build-fixture-CA-derivative docker build --platform linux/amd64 -t "$TP819_PROJECT-p036:local" "$BASE/private/lab-image"
+step exact-derivative-binary python3 "$CI/verify_derivative.py" "$TP819_STOCK_CONFIG" "$TP819_PROJECT-p036:local"
+note 'PASS lab fixture-CA derivative binary exactly equals public candidate; only synthetic TLS data path is derived'
+fi
 STAGE=image-policy
 IMAGE=$(docker image inspect "$TP819_PROJECT-p036:local" --format '{{.Id}}')
 [[ "$IMAGE" =~ ^sha256:[0-9a-f]{64}$ ]]
 python3 - "$IMAGE" <<'PY' > "$BASE/private/image-policy.log" 2>&1
 import json,subprocess,sys
 x=json.loads(subprocess.check_output(['docker','image','inspect',sys.argv[1]]))[0]; assert x['Os']=='linux' and x['Architecture']=='amd64'
-c=x['Config']; assert not c.get('Labels') and not c.get('Volumes') and not c.get('OnBuild')
+c=x['Config']; assert c.get('User')=='65534:65534' and c.get('Entrypoint')==['/app'] and not any(c.get(k) for k in ('Labels','Volumes','OnBuild','Cmd'))
 PY
-note "PASS local image $IMAGE linux/amd64; no labels/volumes/onbuild"
+if [[ "$TP819_STOCK_HEALTH_ONLY" == 1 ]]; then [[ "$IMAGE" == "$TP819_STOCK_CONFIG" ]]; note "PASS exact public activation image $IMAGE"; else note "PASS fixture-CA derivative image $IMAGE (not public config)"; fi
 # Signed operator catalog with a unique key for this disposable runner only.
 step lab-signing-key openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$BASE/private/trust/lab-only-key.pem"
 step lab-public-root openssl pkey -in "$BASE/private/trust/lab-only-key.pem" -pubout -out "$BASE/private/trust/lab-only-root.pem"
@@ -181,6 +192,9 @@ python3 "$CI/install_evidence.py" "$BASE/private/install.log" >> "$E"
 python3 "$CI/activation_evidence.py" >> "$E"
 if ((install_rc)); then exit "$install_rc"; fi
 note 'PASS official API install state enabled; not merely a health probe'
+step exact-runtime-policy python3 "$CI/verify_running_policy.py" "$IMAGE"
+note 'PASS actual activated container expected image UID/GID 65534:65534 read-only rootfs all caps dropped no new privileges no privileged explicit fixture CIDR'
+if [[ "$TP819_STOCK_HEALTH_ONLY" == 1 ]]; then note 'PASS exact public image activation and health only; no provider binding/real traffic'; exit 0; fi
 step actual-tenant-discovery-bind python3 "$CI/p036_bind.py"
 step refresh-broker-scope python3 tools/scope_sync.py once --stack-dir "$PWD"
 STAGE=actual-readback-unbind
@@ -193,4 +207,4 @@ grep -E '^(PASS|FAIL_GATE) (cached) (bound device discovery|exact current values
 if ((readback_rc)); then exit "$readback_rc"; fi
 note 'PASS actual-readback-unbind'
 note 'PASS one documented cached fixture profile: real tenant discovery and device binding, current & history data, online status, unbind verified'
-note 'PASS PLATFORM ACCEPTANCE (synthetic-device test); physical hardware and formal release NOT tested'
+note 'PASS PLATFORM ACCEPTANCE (fixture-CA derivative synthetic-device test); public activation separate; physical hardware and formal release NOT tested'
